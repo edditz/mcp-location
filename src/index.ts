@@ -27,7 +27,7 @@ function getLocation(timeout: number = 30): Promise<LocationData> {
   return new Promise((resolve) => {
     const toolPath = join(__dirname, '../bin/location-tool');
 
-    let process: ChildProcess;
+    let childProcess: ChildProcess;
     let stdout = '';
     let stderr = '';
     let timedOut = false;
@@ -35,7 +35,7 @@ function getLocation(timeout: number = 30): Promise<LocationData> {
     // 设置超时定时器
     const timeoutTimer = setTimeout(() => {
       timedOut = true;
-      process?.kill('SIGTERM');
+      childProcess?.kill('SIGTERM');
       resolve({
         latitude: null,
         longitude: null,
@@ -47,22 +47,22 @@ function getLocation(timeout: number = 30): Promise<LocationData> {
     }, (timeout + 5) * 1000); // Swift 内部超时 + 5秒缓冲
 
     try {
-      process = spawn(toolPath, [], {
+      childProcess = spawn(toolPath, [], {
         env: {
           ...process.env,
           LOCATION_TIMEOUT: timeout.toString(),
         },
       });
 
-      process.stdout?.on('data', (data) => {
+      childProcess.stdout?.on('data', (data) => {
         stdout += data.toString();
       });
 
-      process.stderr?.on('data', (data) => {
+      childProcess.stderr?.on('data', (data) => {
         stderr += data.toString();
       });
 
-      process.on('close', (code) => {
+      childProcess.on('close', (code) => {
         clearTimeout(timeoutTimer);
 
         if (timedOut) return;
@@ -97,7 +97,7 @@ function getLocation(timeout: number = 30): Promise<LocationData> {
         }
       });
 
-      process.on('error', (err) => {
+      childProcess.on('error', (err) => {
         clearTimeout(timeoutTimer);
         if (timedOut) return;
 
