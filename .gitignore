@@ -1,0 +1,13 @@
+# Worktrees
+.worktrees/
+
+# Node.js
+node_modules/
+dist/
+
+# Swift
+swift/.build/
+bin/
+
+# macOS
+.DS_Store
