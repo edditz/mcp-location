@@ -166,7 +166,7 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
 }
 
 // 从环境变量读取超时时间
-let timeoutValue = ProcessInfo.processInfo.environment["LOCATION_TIMEOUT"]
+let timeoutValue = ProcessInfo.processInfo.environment["LOCATION_TIMEOUT"] ?? "30"
 let timeout = TimeInterval(timeoutValue) ?? 30
 
 let locationManager = LocationManager(timeout: timeout)
