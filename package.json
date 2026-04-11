@@ -1,0 +1,29 @@
+{
+  "name": "mcp-location",
+  "version": "0.1.0",
+  "description": "MCP server for getting current device location on macOS",
+  "type": "module",
+  "main": "dist/index.js",
+  "bin": {
+    "mcp-location": "dist/index.js"
+  },
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "test": "node --test test/*.test.js",
+    "prebuild": "bash build.sh"
+  },
+  "keywords": ["mcp", "location", "corelocation", "macos"],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.0.4"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "typescript": "^5.7.2"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
