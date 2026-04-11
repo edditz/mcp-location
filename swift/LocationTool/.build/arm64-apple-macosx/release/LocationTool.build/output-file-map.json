@@ -1,0 +1,13 @@
+{
+  "": {
+    "dependencies": "/Users/eddie/projects/mcp-location/.worktrees/feature-mcp-location/swift/LocationTool/.build/arm64-apple-macosx/release/LocationTool.build/LocationTool.d",
+    "object": "/Users/eddie/projects/mcp-location/.worktrees/feature-mcp-location/swift/LocationTool/.build/arm64-apple-macosx/release/LocationTool.build/LocationTool.o",
+    "swift-dependencies": "/Users/eddie/projects/mcp-location/.worktrees/feature-mcp-location/swift/LocationTool/.build/arm64-apple-macosx/release/LocationTool.build/primary.swiftdeps"
+  },
+  "/Users/eddie/projects/mcp-location/.worktrees/feature-mcp-location/swift/LocationTool/Sources/main.swift": {
+    "object": "/Users/eddie/projects/mcp-location/.worktrees/feature-mcp-location/swift/LocationTool/.build/arm64-apple-macosx/release/LocationTool.build/main.swift.o",
+    "swiftmodule": "/Users/eddie/projects/mcp-location/.worktrees/feature-mcp-location/swift/LocationTool/.build/arm64-apple-macosx/release/LocationTool.build/main~partial.swiftmodule",
+    "swift-dependencies": "/Users/eddie/projects/mcp-location/.worktrees/feature-mcp-location/swift/LocationTool/.build/arm64-apple-macosx/release/LocationTool.build/main.swiftdeps",
+    "diagnostics": "/Users/eddie/projects/mcp-location/.worktrees/feature-mcp-location/swift/LocationTool/.build/arm64-apple-macosx/release/LocationTool.build/main.dia"
+  }
+}
