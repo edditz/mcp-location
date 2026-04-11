@@ -1,398 +1,182 @@
 # MCP Location Server
 
-A Model Context Protocol (MCP) server for device location services on macOS, providing precise latitude and longitude coordinates through CoreLocation with local processing and stdio transport.
+一个 MCP (Model Context Protocol) 服务器，允许 Claude Code CLI 获取当前 macOS 设备的地理位置（经纬度）。
 
-## Features
+## 功能
 
-- **获取经纬度坐标** - Get precise latitude and longitude coordinates
-- **CoreLocation精度** - High-precision location data using macOS CoreLocation
-- **本地处理** - All location processing happens locally on the device
-- **stdio传输** - Efficient stdio transport for MCP communication
-- **权限管理** - Automatic permission handling with system dialog
-- **错误处理** - Comprehensive error handling for various scenarios
+- 📍 获取当前设备的经纬度坐标
+- 🎯 基于 CoreLocation，精度可达 10-100 米
+- 🔒 完全本地处理，不发送数据到外部服务
+- ⚡️ stdio 传输，高效轻量
 
-## System Requirements
+## 系统要求
 
-- **macOS 13.0+** (required for CoreLocation permissions)
-- **Swift 5.9+** (for location service compilation)
-- **Node.js 18+** (for MCP server runtime)
-- **Claude Code CLI** (for MCP integration)
+- macOS 13.0+
+- Swift 5.9+
+- Node.js 18+
 
-## Installation
+## 安装
 
-### Prerequisites
+### 1. 克隆仓库
 
-1. Ensure you have macOS 13.0 or later
-2. Install Swift 5.9 or later
-3. Install Node.js 18 or later
-4. Install Claude Code CLI
-
-### Setup Steps
-
-1. Clone the repository:
 ```bash
-git clone <repository-url>
-cd mcp-location
+cd /path/to/mcp-location
 ```
 
-2. Install dependencies:
+### 2. 安装依赖并构建
+
 ```bash
 npm install
-```
-
-3. Build the native location service:
-```bash
 npm run build
 ```
 
-4. Test the installation:
-```bash
-npm test
-```
+这将自动：
+- 编译 Swift CLI 到 `bin/location-tool`
+- 编译 TypeScript 到 `dist/index.js`
 
-## Configuration
+### 3. 配置 Claude Code CLI
 
-### Claude Code CLI Settings
-
-Add the following to your `~/.claude/settings.json`:
+在 `~/.claude/settings.json` 中添加：
 
 ```json
 {
   "mcpServers": {
     "location": {
       "command": "node",
-      "args": ["/path/to/mcp-location/dist/index.js"],
-      "env": {}
+      "args": ["/absolute/path/to/mcp-location/dist/index.js"]
     }
   }
 }
 ```
 
-Replace `/path/to/mcp-location` with the actual path to your mcp-location directory.
-
-### Environment Variables
-
-Optional environment variables:
-
-```bash
-# Enable debug logging
-export DEBUG=mcp-location:*
-
-# Set timeout (milliseconds, default: 10000)
-export LOCATION_TIMEOUT=15000
-```
-
-## Usage
-
-### Basic Usage
-
-Once configured with Claude Code CLI, you can use location services in your prompts:
-
-```
-Get my current location coordinates
-```
-
-### API Usage
-
-The server provides a single `get_location` method:
-
-```typescript
-interface LocationRequest {
-  precision?: "high" | "low";  // Optional precision setting
-  timeout?: number;           // Optional timeout in milliseconds
-}
-
-interface LocationResponse {
-  success: boolean;
-  data?: {
-    latitude: number;
-    longitude: number;
-    accuracy: number;
-    timestamp: number;
-  };
-  error?: string;
-}
-```
-
-### Example Usage
-
-```javascript
-// Request high-precision location
-const location = await tools.get_location({
-  precision: "high",
-  timeout: 15000
-});
-
-if (location.success) {
-  console.log(`Latitude: ${location.data.latitude}`);
-  console.log(`Longitude: ${location.data.longitude}`);
-  console.log(`Accuracy: ${location.data.accuracy} meters`);
-} else {
-  console.error('Location access denied:', location.error);
-}
-```
-
-## Return Format
-
-### Success Response
+或使用绝对路径直接调用编译后的 JS：
 
 ```json
 {
-  "success": true,
-  "data": {
-    "latitude": 40.7128,
-    "longitude": -74.0060,
-    "accuracy": 15.5,
-    "timestamp": 1640995200000
+  "mcpServers": {
+    "location": {
+      "command": "/absolute/path/to/mcp-location/dist/index.js",
+      "args": []
+    }
   }
 }
 ```
 
-### Error Response (Access Denied)
+## 使用
+
+在 Claude Code CLI 中：
+
+```
+请帮我获取当前位置
+```
+
+或直接调用工具：
+
+```
+使用 get_current_location 工具获取位置
+```
+
+## 返回格式
+
+成功时：
 
 ```json
 {
-  "success": false,
-  "error": "Location access denied by user"
+  "latitude": 39.9042,
+  "longitude": 116.4074,
+  "accuracy": 65.0,
+  "timestamp": "2026-04-11T19:30:00+08:00"
 }
 ```
 
-### Error Response (Timeout)
+权限被拒绝时：
 
 ```json
 {
-  "success": false,
-  "error": "Location request timed out after 10000ms"
+  "latitude": null,
+  "longitude": null,
+  "accuracy": null,
+  "timestamp": null,
+  "error": "location_access_denied",
+  "message": "位置权限被拒绝。请在 系统设置 → 隐私与安全 → 定位服务 中开启权限"
 }
 ```
 
-## Permissions
+## 权限说明
 
-### First-Time Access
+首次调用时，macOS 会弹出系统对话框：
 
-When you first request location services, macOS will display a system dialog asking for permission:
+> "终端 想要访问您的位置"
 
+点击「允许」后，服务器将获取位置信息。授权授予给终端应用（Terminal.app / iTerm2），可在系统设置中随时撤销。
+
+## 开发
+
+```bash
+# 安装依赖
+npm install
+
+# 开发模式（监听文件变化）
+npm run dev
+
+# 运行测试
+npm test
+
+# 构建
+npm run build
 ```
-"Allow 'MCP Location Server' to access your location information?"
-```
 
-**Options:**
-- **Allow** - Location services will be enabled
-- **Don't Allow** - Location access will be denied
-- **Only Once** - Single access permission
-
-### Permission Management
-
-Location permissions can be managed in:
-1. **System Preferences** → Security & Privacy → Privacy → Location Services
-2. **Application permissions** for "MCP Location Server"
-
-### Privacy Considerations
-
-- Location data is processed locally on your device
-- No location data is sent to external servers
-- All data is ephemeral and not stored
-- Location access is user-controlled
-
-## Development
-
-### Project Structure
+## 项目结构
 
 ```
 mcp-location/
 ├── src/
-│   ├── index.ts          # MCP server entry point
-│   ├── location.ts       # Location service implementation
-│   └── types.ts          # TypeScript definitions
-├── native/
-│   ├── LocationService.swift  # Swift location service
-│   ├── Package.swift          # Swift package manifest
-│   └── Info.plist            # App configuration
+│   └── index.ts              # MCP Server 主入口
+├── swift/
+│   └── LocationTool/
+│       ├── Package.swift     # Swift package 配置
+│       └── Sources/
+│           └── main.swift    # CoreLocation CLI
 ├── test/
-│   ├── location.test.ts   # Location service tests
-│   └── integration.test.ts # Integration tests
-├── package.json          # Node.js dependencies
-├── tsconfig.json         # TypeScript configuration
-└── README.md             # This file
+│   └── index.test.ts         # MCP Server 测试
+├── bin/
+│   └── location-tool         # 编译后的 Swift 二进制
+├── dist/
+│   └── index.js              # 编译后的 JavaScript
+└── README.md
 ```
 
-### Development Commands
+## 安全与隐私
+
+- ✅ 位置数据仅在本地处理
+- ✅ 不发送任何数据到外部服务
+- ✅ 用户可在系统设置中随时撤销权限
+- ✅ 请求超时保护，防止无限等待
+
+## 故障排查
+
+### Swift binary not found
+
+如果看到错误 "Swift binary not found"，运行：
 
 ```bash
-# Install dependencies
-npm install
-
-# Build native service
-npm run build
-
-# Run development mode
-npm run dev
-
-# Run tests
-npm test
-
-# Run linting
-npm run lint
-
-# Build for production
-npm run build:prod
+npm run prebuild
+# 或
+bash build.sh
 ```
 
-### Testing
+### 权限被拒绝
 
-```bash
-# Run all tests
-npm test
+前往 **系统设置 → 隐私与安全 → 定位服务**，确保终端应用有权限。
 
-# Run specific test file
-npm test -- --testPathPattern=location.test.ts
+### 定位超时
 
-# Run tests with coverage
-npm run test:coverage
-```
-
-## Troubleshooting
-
-### Common Issues
-
-#### Binary Not Found
-
-**Error**: `Error: Could not find location service binary`
-
-**Solution**: 
-1. Run `npm run build` to compile the Swift service
-2. Ensure the binary is in the correct location: `dist/location-service`
-
-#### Permission Denied
-
-**Error**: `Location access denied by user`
-
-**Solutions**:
-1. Check System Preferences → Security & Privacy → Location Services
-2. Ensure MCP Location Server has location permissions
-3. Try running again to trigger permission dialog
-4. Check if location services are enabled for the app
-
-#### Location Timeout
-
-**Error**: `Location request timed out`
-
-**Solutions**:
-1. Increase timeout: `export LOCATION_TIMEOUT=30000`
-2. Check GPS/location services are enabled
-3. Move to an area with better GPS reception
-4. Check device location settings
-
-#### Build Errors
-
-**Swift compilation errors**:
-1. Ensure Swift 5.9+ is installed
-2. Run `swift package update`
-3. Clean build: `rm -rf .build && npm run build`
-
-#### MCP Connection Issues
-
-**Server not starting**:
-1. Check Node.js version: `node --version` (requires 18+)
-2. Verify dependencies: `npm install`
-3. Check port availability
-4. Review MCP CLI configuration
-
-### Debug Mode
-
-Enable debug logging for troubleshooting:
-
-```bash
-export DEBUG=mcp-location:*
-npm run dev
-```
-
-This will provide detailed logs about:
-- MCP server startup
-- Location service interactions
-- Error details
-- Performance metrics
-
-## Security
-
-### Data Privacy
-
-- **Local Processing**: All location data is processed locally on your device
-- **No External Transmission**: No location data is sent to external servers
-- **User Control**: Location access is fully user-controlled
-- **Ephemeral Data**: Location data is not stored permanently
-
-### Security Features
-
-- Input validation for all location requests
-- Secure stdio communication
-- Permission verification
-- Error message sanitization
-- No logging of sensitive location data
-
-### Best Practices
-
-1. **Review Permissions**: Regularly check location permissions in System Preferences
-2. **Use Appropriate Timeout**: Set reasonable timeout values for your use case
-3. **Monitor Usage**: Be aware of when location services are active
-4. **Keep Updated**: Regularly update to the latest version for security patches
-
-## Contributing
-
-1. Fork the repository
-2. Create a feature branch: `git checkout -b feature/new-feature`
-3. Make your changes
-4. Add tests for new functionality
-5. Run the test suite: `npm test`
-6. Commit changes: `git commit -m "feat: add new feature"`
-7. Push to branch: `git push origin feature/new-feature`
-8. Create a Pull Request
-
-## License
-
-MIT License
+增加超时时间（秒）：
 
 ```
-MIT License
-
-Copyright (c) 2024 MCP Location Server
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+get_current_location 工具，timeout 设置为 60
 ```
 
-## Support
+## 许可证
 
-For issues and questions:
-1. Check the troubleshooting section above
-2. Search existing issues on GitHub
-3. Create a new issue with detailed information
-4. Include logs and error messages
-
-## Changelog
-
-### v1.0.0
-- Initial release
-- Basic location services
-- MCP server integration
-- CoreLocation precision
-- Comprehensive documentation
-
----
-
-This documentation provides complete information for installing, configuring, and using the MCP Location Server. For the latest updates and features, please check the repository.
+MIT
