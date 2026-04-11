@@ -181,9 +181,9 @@ npm install
 npm run build
 ```
 
-### MCP 客户端配置
+### MCP 客户端配置 (Claude Code CLI)
 
-在 `~/.config/claude/claude_desktop_config.json` 中添加:
+在 `~/.claude/settings.json` 的 `mcpServers` 部分添加:
 
 ```json
 {
@@ -191,6 +191,19 @@ npm run build
     "location": {
       "command": "node",
       "args": ["/path/to/mcp-location/dist/index.js"]
+    }
+  }
+}
+```
+
+或通过绝对路径配置:
+
+```json
+{
+  "mcpServers": {
+    "location": {
+      "command": "/Users/eddie/projects/mcp-location/dist/index.js",
+      "args": []
     }
   }
 }
