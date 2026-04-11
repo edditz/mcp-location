@@ -65,7 +65,7 @@ function getLocation(timeout: number = 30): Promise<LocationData> {
       childProcess.on('close', (code) => {
         clearTimeout(timeoutTimer);
 
-        if (timedOut) return;
+        if (timedOut) {return;}
 
         if (code !== 0 && !stdout) {
           // 检查是否是 Swift 二进制不存在
@@ -99,7 +99,7 @@ function getLocation(timeout: number = 30): Promise<LocationData> {
 
       childProcess.on('error', (err) => {
         clearTimeout(timeoutTimer);
-        if (timedOut) return;
+        if (timedOut) {return;}
 
         resolve({
           latitude: null,

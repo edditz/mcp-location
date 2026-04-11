@@ -1,0 +1,11 @@
+#!/bin/bash
+# Pre-commit hook: Run typecheck and lint before committing
+set -e
+
+echo "🔍 Running typecheck..."
+npm run typecheck
+
+echo "🔍 Running linter..."
+npm run lint
+
+echo "✅ Pre-commit checks passed!"
