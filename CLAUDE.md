@@ -15,6 +15,7 @@
 - Tests are critical for location handling (permission errors, timeouts, etc.)
 - Always add tests when adding new error handling paths
 - Mock child process spawn in all tests
+- Test file is compiled JS: `test/index.test.js`
 
 ## Project-Specific Patterns
 
@@ -35,10 +36,27 @@ return {
 return { error: 'failed' }
 ```
 
+### .app Bundle Launch Pattern
+- Always launch via `open -W bin/LocationTool.app` — never execute the raw binary
+- macOS requires .app bundle for proper location authorization
+- Output is captured to a temp file (`mkdtemp` + `--stdout` flag)
+- Temp directory must be cleaned up in all code paths (success, error, timeout)
+- Timeout parameter passed as CLI arg (`--args`), not env var (open doesn't forward env)
+
+```typescript
+// Current pattern
+childProcess = spawn('open', [
+  '-W', appPath,
+  '--stdout', stdoutFile,
+  '--args', timeout.toString(),
+]);
+```
+
 ### Swift Binary Interaction
-- Always use absolute path to binary: `path.join(__dirname, '../bin/location-tool')`
-- Set timeout: default 30 seconds, configurable via environment
-- Parse JSON carefully: handle both valid and malformed output
+- Binary path: `join(__dirname, '../bin/LocationTool.app')`
+- Timeout: default 30 seconds, configurable via tool argument
+- Parse JSON from temp file, handle both valid and malformed output
+- Always clean up temp directory in finally block
 
 ## Architecture Decisions
 
@@ -46,6 +64,12 @@ return { error: 'failed' }
 - Swift needed for native CoreLocation access
 - TypeScript needed for MCP SDK compatibility
 - stdio chosen for simplicity over HTTP
+
+### Why .app Bundle Instead of Raw Binary?
+- macOS location authorization requires LaunchServices-registered .app
+- Raw binaries launched via spawn don't receive location authorization
+- `open -W` correctly triggers the macOS permission flow
+- See `docs/decisions/001-app-bundle-architecture.md` for full rationale
 
 ### Why Not Use npm Packages?
 - No maintained TypeScript packages for CoreLocation
@@ -64,17 +88,17 @@ return { error: 'failed' }
 ### Adding a New Tool to MCP Server
 1. Add tool definition in `src/index.ts`
 2. Create Swift function in `swift/LocationTool/Sources/main.swift`
-3. Add test in `test/index.test.ts`
+3. Add test in `test/index.test.js`
 4. Update `docs/architecture.md` if significant
 
 ### Modifying Swift Binary
 1. Edit `swift/LocationTool/Sources/main.swift`
-2. Run `bash build.sh` to recompile
-3. Test with `./bin/location-tool`
+2. Run `bash build.sh` to recompile + rebuild .app bundle
+3. Test with `open -W bin/LocationTool.app`
 4. Update tests if JSON format changes
 
 ### Debugging Location Issues
 1. Check macOS permission: System Settings → Privacy → Location Services
-2. Test Swift binary directly: `./bin/location-tool`
+2. Test .app bundle directly: `open -W bin/LocationTool.app`
 3. Check timeout settings
 4. Verify JSON output format

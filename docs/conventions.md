@@ -10,8 +10,11 @@
 
 ### Error Handling
 ```typescript
-// GOOD: Specific error messages
-throw new Error('Location binary not found. Run: npm run build')
+// GOOD: Specific error messages with 3-part format
+return {
+  error: 'parse_error',
+  message: 'Failed to parse location output'
+}
 
 // BAD: Generic errors
 throw new Error('Failed')
@@ -23,26 +26,45 @@ throw new Error('Failed')
 - No `any` types without explicit comment explaining why
 - Explicit return types on exported functions
 
+### Temp File Pattern
+All temp file operations must follow this pattern:
+```typescript
+let tempDir = '';
+try {
+  tempDir = await mkdtemp(join(tmpdir(), 'mcp-location-'));
+  // ... use tempDir ...
+} finally {
+  if (tempDir) { cleanupTempDir(tempDir); }
+}
+```
+
+Rules:
+- Always create temp dir with `mkdtemp` (unique, safe)
+- Always clean up in ALL code paths (success, error, timeout)
+- Use `rm(dir, { recursive: true, force: true })` for cleanup
+- Set `tempDir = ''` initially to track whether cleanup is needed
+
 ## Swift
 
 ### Style
-- SwiftLint formatting (if available)
 - 4-space indentation
 - Omit unnecessary `self`
 - Use guard statements for early returns
+- Debug output via `fputs("...", stderr)` — never `print()` for debug
 
 ### Error Handling
 ```swift
 // GOOD: guard for early exit
 guard let data = try? JSONEncoder().encode(output) else {
-    fatalError("Failed to encode output")
+    fputs("Failed to encode output\n", stderr)
+    return
 }
 
 // GOOD: explicit error handling
 do {
     try locationManager.requestLocation()
 } catch {
-    // Handle error
+    fputs("Error: \(error)\n", stderr)
 }
 
 // BAD: force unwrap in production
@@ -51,16 +73,28 @@ let data = try! JSONEncoder().encode(output)
 
 ### CoreLocation Patterns
 - Always check `CLLocationManager.locationServicesEnabled()`
+- Use `startUpdatingLocation()` instead of `requestLocation()` for better macOS support
 - Handle both authorization failures and location errors
 - Set realistic timeout expectations (GPS can take 5-30s)
+- Read timeout from `CommandLine.arguments` first, fall back to env var
+
+### RunLoop Pattern
+Use RunLoop-based async wait instead of DispatchSemaphore:
+```swift
+while !isCompleted && Date().timeIntervalSince(startDate) < timeout {
+    let limit = Date(timeIntervalSinceNow: 0.1)
+    runLoop.run(mode: .default, before: limit)
+}
+```
 
 ## Testing
 
 ### TypeScript Tests
 - Use Node.js native test runner (`node:test`)
-- Test file naming: `*.test.ts`
-- Mock child processes in tests
+- Test file: `test/index.test.js` (compiled from TS or written in JS)
+- Mock child process spawn in all tests
 - Test both success and error paths
+- Mock `open -W` spawn, not direct binary execution
 
 ### Coverage Requirements
 - Minimum 80% coverage
@@ -82,8 +116,7 @@ Examples:
 ```
 feat(mcp): add timeout parameter to location tool
 fix(swift): handle permission denial gracefully
-test(server): add child process error tests
-docs(readme): clarify permission setup steps
+refactor: switch to .app bundle architecture for location authorization
 ```
 
 ### Branch per Feature
@@ -94,8 +127,8 @@ docs(readme): clarify permission setup steps
 ## File Organization
 
 ### Maximum File Size
-- TypeScript files: Target <200 lines
-- Swift files: Target <300 lines
+- TypeScript files: Target **150 lines** (project-specific, smaller than global 200)
+- Swift files: Target **250 lines** (project-specific)
 - Split files when exceeding limits
 
 ### Import Order

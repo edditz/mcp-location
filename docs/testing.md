@@ -5,34 +5,43 @@
 ### 1. Unit Tests (TypeScript)
 Test individual functions and modules in isolation.
 
-**Location**: `test/*.test.ts`
+**Location**: `test/index.test.js`
 
 **What to test**:
 - MCP server initialization
 - Tool registration
-- Child process spawning
-- JSON parsing
-- Error handling
+- Child process spawning (`open -W` pattern)
+- JSON parsing from temp file
+- Error handling (all error types)
 - Timeout logic
+- Temp directory cleanup
 
 **Example**:
-```typescript
+```javascript
 import { describe, it, mock } from 'node:test'
+import { readFile } from 'node:fs/promises'
 
 describe('get_current_location', () => {
-  it('should parse valid JSON output', async () => {
-    // Mock child process with valid JSON
+  it('should parse valid JSON output from temp file', async () => {
+    // Mock open -W spawn
+    // Write valid JSON to temp file
     // Assert parsed location data
   })
 
-  it('should handle timeout', async () => {
-    // Mock slow child process
+  it('should handle timeout and clean up temp dir', async () => {
+    // Mock slow open -W process
     // Assert timeout error
+    // Verify temp dir was cleaned up
   })
 
-  it('should handle binary not found', async () => {
+  it('should handle .app bundle not found', async () => {
     // Mock spawn error ENOENT
     // Assert helpful error message
+  })
+
+  it('should clean up temp dir on all error paths', async () => {
+    // Test each error scenario
+    // Verify rm() called for temp dir
   })
 })
 ```
@@ -41,21 +50,16 @@ describe('get_current_location', () => {
 Test the full flow from MCP server to Swift binary.
 
 **What to test**:
-- Real binary execution (if location available)
+- Real .app bundle execution (if location available)
 - Permission prompt handling (manual)
 - Response format validation
-
-**Running**:
-```bash
-npm run test:integration  # Requires location permission
-```
 
 ### 3. Manual Tests
 Tests that require human interaction.
 
 **Permission flow**:
 1. Revoke location permission in System Settings
-2. Run `npm test` - should prompt for permission
+2. Run `open -W bin/LocationTool.app` - should prompt for permission
 3. Grant permission
 4. Should return valid location
 
@@ -70,14 +74,17 @@ Tests that require human interaction.
 # Run all tests
 npm test
 
-# Run with coverage (if configured)
+# Run with coverage
 npm run test:coverage
 
-# Run specific test file
-node --test test/location.test.ts
+# Run specific test
+node --test test/index.test.js
 
-# Watch mode (if configured)
-npm run test:watch
+# Verbose output
+node --test --verbose test/*.test.js
+
+# Run by name pattern
+node --test --test-name-pattern="should parse" test/*.test.js
 ```
 
 ## Coverage Requirements
@@ -85,7 +92,8 @@ npm run test:watch
 | Module | Minimum Coverage | Notes |
 |--------|------------------|-------|
 | MCP server | 90% | Critical path |
-| Child process | 85% | Error handling heavy |
+| Child process launch | 85% | Error handling heavy |
+| Temp file cleanup | 100% | All code paths |
 | Error handlers | 100% | All branches |
 | Overall | 80% | Baseline |
 
@@ -113,9 +121,22 @@ npm run test:watch
 }
 ```
 
+## Mock Strategy
+
+### What to Mock
+- `child_process.spawn` — mock the `open -W` launch
+- `fs/promises.mkdtemp` — mock temp dir creation
+- `fs/promises.readFile` — mock reading location output
+- `fs/promises.rm` — verify cleanup calls
+
+### What NOT to Mock
+- JSON.parse — use real parsing
+- Path operations — use real paths
+- Timeout logic — test with real timers
+
 ## CI/CD Integration
 
-### GitHub Actions (Example)
+### GitHub Actions (macOS only)
 ```yaml
 name: Test
 on: [push, pull_request]
@@ -131,21 +152,14 @@ jobs:
       # Skip integration tests (no location in CI)
 ```
 
-### Pre-commit Hook (Optional)
-```bash
-#!/bin/bash
-# .husky/pre-commit
-npm run typecheck
-npm run test -- --changed
-```
-
 ## Writing Good Tests
 
 ### DO:
 - Test one thing per test
 - Use descriptive test names
-- Mock external dependencies
+- Mock `open -W` spawn, not direct binary execution
 - Test both success and failure paths
+- Verify temp directory cleanup in every test
 - Clean up after tests (unmock, close handles)
 
 ### DON'T:
@@ -159,23 +173,18 @@ npm run test -- --changed
 
 ### Verbose Output
 ```bash
-node --test --verbose test/*.test.ts
+node --test --verbose test/*.test.js
 ```
 
 ### Specific Test
 ```bash
-node --test --test-name-pattern="should parse" test/*.test.ts
-```
-
-### Watch Mode
-```bash
-node --test --watch test/*.test.ts
+node --test --test-name-pattern="should parse" test/*.test.js
 ```
 
 ## Test Maintenance
 
 ### When Tests Break
-1. Check if test is still valid
+1. Check if test is still valid (especially after .app bundle changes)
 2. Update test if requirements changed
 3. Update implementation if test is correct
 4. Never just remove a failing test without justification
@@ -184,4 +193,4 @@ node --test --watch test/*.test.ts
 - Review tests when functionality changes
 - Remove obsolete tests
 - Add tests for new features
-- Update mock data when schemas change
+- Update mock data when JSON schema changes
