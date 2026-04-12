@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "Stop": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cd /Users/eddie/projects/mcp-location && npm test && npm run build",
+            "timeout": 120000
+          }
+        ]
+      }
+    ]
+  }
+}

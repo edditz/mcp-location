@@ -89,12 +89,19 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
         // 检查授权状态
         let status = manager.authorizationStatus
 
+        // 添加调试输出
+        fputs("DEBUG: Authorization status: \(status.rawValue)\n", stderr)
+
         switch status {
         case .notDetermined:
+            fputs("DEBUG: Requesting authorization...\n", stderr)
             manager.requestWhenInUseAuthorization()
         case .authorizedWhenInUse, .authorizedAlways:
-            manager.requestLocation()
+            // 使用 startUpdatingLocation 代替 requestLocation 以获得更好的 macOS 支持
+            fputs("DEBUG: Starting location updates...\n", stderr)
+            manager.startUpdatingLocation()
         case .denied, .restricted:
+            fputs("DEBUG: Access denied\n", stderr)
             cleanup()
             completionHandler?(.denied())
         @unknown default:
@@ -106,6 +113,7 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
     // MARK: - CLLocationManagerDelegate
 
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+        fputs("DEBUG: didUpdateLocations called\n", stderr)
         guard let location = locations.first else {
             cleanup()
             completionHandler?(.unavailable("无法获取位置数据"))
@@ -121,6 +129,7 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
     }
 
     func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
+        fputs("DEBUG: didFailWithError: \(error.localizedDescription)\n", stderr)
         let cleError = error as? CLError
 
         switch cleError?.code {
@@ -138,10 +147,12 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
 
     func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
         let status = manager.authorizationStatus
+        fputs("DEBUG: Authorization changed to: \(status.rawValue)\n", stderr)
 
         switch status {
         case .authorizedWhenInUse, .authorizedAlways:
-            manager.requestLocation()
+            fputs("DEBUG: Starting location updates...\n", stderr)
+            manager.startUpdatingLocation()
         case .denied, .restricted:
             cleanup()
             completionHandler?(.denied())
@@ -165,38 +176,45 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
     }
 }
 
-// 从环境变量读取超时时间
-let timeoutValue = ProcessInfo.processInfo.environment["LOCATION_TIMEOUT"] ?? "30"
+// 从命令行参数或环境变量读取超时时间
+// 优先使用 CLI 参数（open 命令不传递环境变量）
+let timeoutValue: String
+if CommandLine.arguments.count > 1, let arg = CommandLine.arguments.last {
+    timeoutValue = arg
+} else {
+    timeoutValue = ProcessInfo.processInfo.environment["LOCATION_TIMEOUT"] ?? "30"
+}
 let timeout = TimeInterval(timeoutValue) ?? 30
 
 let locationManager = LocationManager(timeout: timeout)
 
-// 使用信号量阻塞等待异步结果
-let semaphore = DispatchSemaphore(value: 0)
+// 使用变量来跟踪完成状态
+var isCompleted = false
 var finalResult: LocationResult?
 
 locationManager.fetchLocation { result in
     finalResult = result
-    semaphore.signal()
+    isCompleted = true
+    // 退出 RunLoop
+    CFRunLoopStop(CFRunLoopGetCurrent())
 }
 
 // 运行 RunLoop 处理异步事件
 let runLoop = RunLoop.current
-let timer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { _ in
-    // 保持 RunLoop 活跃
+let startDate = Date()
+
+// 使用 RunLoop.run 在超时时间内等待
+while !isCompleted && Date().timeIntervalSince(startDate) < timeout {
+    let limit = Date(timeIntervalSinceNow: 0.1)
+    runLoop.run(mode: .default, before: limit)
 }
-
-// 等待结果（带超时保护）
-let timeoutResult = semaphore.wait(timeout: .now() + timeout + 1)
-
-runLoop.run(until: Date())
-timer.invalidate()
 
 let encoder = JSONEncoder()
 encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
 
 do {
-    let jsonData = try encoder.encode(finalResult ?? .timeout())
+    let result = finalResult ?? .timeout()
+    let jsonData = try encoder.encode(result)
     if let jsonString = String(data: jsonData, encoding: .utf8) {
         print(jsonString)
     }

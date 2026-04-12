@@ -6,8 +6,11 @@ node_modules/
 dist/
 
 # Swift
-swift/.build/
+**/.build/
 bin/
+
+# Logs
+excalidraw.log
 
 # macOS
 .DS_Store

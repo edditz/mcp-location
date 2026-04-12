@@ -10,7 +10,10 @@ let package = Package(
     targets: [
         .executableTarget(
             name: "LocationTool",
-            dependencies: []
+            dependencies: [],
+            resources: [
+                .process("Info.plist")
+            ]
         )
     ]
 )

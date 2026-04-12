@@ -8,6 +8,8 @@ import {
 import { spawn, ChildProcess } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -22,20 +24,24 @@ interface LocationData {
   message?: string;
 }
 
-// 调用 Swift CLI 获取位置
+// 清理临时目录
+function cleanupTempDir(dir: string): void {
+  rm(dir, { recursive: true, force: true }).catch(() => {});
+}
+
+// 调用 Swift CLI 获取位置（通过 .app 包启动以获取 macOS 定位授权）
 function getLocation(timeout: number = 30): Promise<LocationData> {
   return new Promise((resolve) => {
-    const toolPath = join(__dirname, '../bin/location-tool');
+    const appPath = join(__dirname, '../bin/LocationTool.app');
 
     let childProcess: ChildProcess;
-    let stdout = '';
-    let stderr = '';
     let timedOut = false;
+    let tempDir = '';
 
-    // 设置超时定时器
     const timeoutTimer = setTimeout(() => {
       timedOut = true;
       childProcess?.kill('SIGTERM');
+      if (tempDir) { cleanupTempDir(tempDir); }
       resolve({
         latitude: null,
         longitude: null,
@@ -44,83 +50,73 @@ function getLocation(timeout: number = 30): Promise<LocationData> {
         error: 'timeout',
         message: '定位请求超时',
       });
-    }, (timeout + 5) * 1000); // Swift 内部超时 + 5秒缓冲
+    }, (timeout + 10) * 1000); // Swift 内部超时 + 10秒缓冲（含 open 命令开销）
 
-    try {
-      childProcess = spawn(toolPath, [], {
-        env: {
-          ...process.env,
-          LOCATION_TIMEOUT: timeout.toString(),
-        },
-      });
+    (async () => {
+      try {
+        tempDir = await mkdtemp(join(tmpdir(), 'mcp-location-'));
+        const stdoutFile = join(tempDir, 'stdout.txt');
 
-      childProcess.stdout?.on('data', (data) => {
-        stdout += data.toString();
-      });
+        // 使用 open -W 启动 .app 包，macOS 会正确处理定位授权
+        // --stdout 将输出重定向到临时文件
+        // --args 传递超时参数（open 不传递环境变量）
+        childProcess = spawn('open', [
+          '-W',
+          appPath,
+          '--stdout', stdoutFile,
+          '--args', timeout.toString(),
+        ]);
 
-      childProcess.stderr?.on('data', (data) => {
-        stderr += data.toString();
-      });
+        childProcess.on('close', async () => {
+          clearTimeout(timeoutTimer);
 
-      childProcess.on('close', (code) => {
-        clearTimeout(timeoutTimer);
+          if (timedOut) { return; }
 
-        if (timedOut) {return;}
-
-        if (code !== 0 && !stdout) {
-          // 检查是否是 Swift 二进制不存在
-          if (stderr.includes('not found') || code === 127) {
+          try {
+            const output = await readFile(stdoutFile, 'utf-8');
+            const result = JSON.parse(output.trim());
+            resolve(result);
+          } catch {
             resolve({
               latitude: null,
               longitude: null,
               accuracy: null,
               timestamp: null,
-              error: 'binary_not_found',
-              message: 'Swift binary not found. Please run: npm run prebuild',
+              error: 'parse_error',
+              message: 'Failed to parse location output',
             });
-            return;
+          } finally {
+            cleanupTempDir(tempDir);
           }
-        }
+        });
 
-        try {
-          const result = JSON.parse(stdout.trim());
-          resolve(result);
-        } catch {
+        childProcess.on('error', (err) => {
+          clearTimeout(timeoutTimer);
+          if (timedOut) { return; }
+          if (tempDir) { cleanupTempDir(tempDir); }
+
           resolve({
             latitude: null,
             longitude: null,
             accuracy: null,
             timestamp: null,
-            error: 'parse_error',
-            message: `Failed to parse output: ${stdout}`,
+            error: 'spawn_error',
+            message: `Failed to execute location tool: ${err.message}`,
           });
-        }
-      });
-
-      childProcess.on('error', (err) => {
+        });
+      } catch (err) {
         clearTimeout(timeoutTimer);
-        if (timedOut) {return;}
-
+        if (tempDir) { cleanupTempDir(tempDir); }
         resolve({
           latitude: null,
           longitude: null,
           accuracy: null,
           timestamp: null,
-          error: 'spawn_error',
-          message: `Failed to execute location tool: ${err.message}`,
+          error: 'unknown_error',
+          message: err instanceof Error ? err.message : 'Unknown error',
         });
-      });
-    } catch (err) {
-      clearTimeout(timeoutTimer);
-      resolve({
-        latitude: null,
-        longitude: null,
-        accuracy: null,
-        timestamp: null,
-        error: 'unknown_error',
-        message: err instanceof Error ? err.message : 'Unknown error',
-      });
-    }
+      }
+    })();
   });
 }
 
